@@ -17,11 +17,14 @@ from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.sems.const import (
+    CONF_LOG_RAW_API_JSON,
     CONF_STATION_ID,
+    DEFAULT_LOG_RAW_API_JSON,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     MAX_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
+    log_raw_api_json,
     scan_interval_seconds,
 )
 from custom_components.sems.coordinator import SemsDataUpdateCoordinator
@@ -112,6 +115,24 @@ def test_scan_interval_seconds(
     assert scan_interval_seconds(data, options) == expected
 
 
+@pytest.mark.parametrize(
+    ("data", "options", "expected"),
+    [
+        ({}, {}, DEFAULT_LOG_RAW_API_JSON),
+        ({CONF_LOG_RAW_API_JSON: True}, {}, True),
+        ({}, {CONF_LOG_RAW_API_JSON: True}, True),
+        # Options win over data.
+        ({CONF_LOG_RAW_API_JSON: True}, {CONF_LOG_RAW_API_JSON: False}, False),
+        ({CONF_LOG_RAW_API_JSON: "on"}, {}, True),
+    ],
+)
+def test_log_raw_api_json(
+    data: dict[str, Any], options: dict[str, Any], expected: bool
+) -> None:
+    """Options win over data, and missing values default to off."""
+    assert log_raw_api_json(data, options) is expected
+
+
 async def test_coordinator_limits_legacy_interval(hass: HomeAssistant) -> None:
     """An interval below the minimum stored at setup is raised to the minimum."""
     entry = _entry(MOCK_STATION_ID_1, data={CONF_SCAN_INTERVAL: 5})
@@ -144,9 +165,11 @@ async def test_options_flow_shows_current_interval(hass: HomeAssistant) -> None:
         "min_interval": str(MIN_SCAN_INTERVAL),
     }
     schema = result["data_schema"].schema
-    (key,) = schema
-    assert key == CONF_SCAN_INTERVAL
-    assert key.default() == 90
+    assert set(schema) == {CONF_SCAN_INTERVAL, CONF_LOG_RAW_API_JSON}
+    (interval_key,) = (key for key in schema if key == CONF_SCAN_INTERVAL)
+    assert interval_key.default() == 90
+    (raw_key,) = (key for key in schema if key == CONF_LOG_RAW_API_JSON)
+    assert raw_key.default() is False
 
 
 async def test_options_flow_updates_all_stations_of_the_account(
@@ -170,14 +193,18 @@ async def test_options_flow_updates_all_stations_of_the_account(
     with patch.object(hass.config_entries, "async_schedule_reload") as schedule_reload:
         result = await hass.config_entries.options.async_init(entry_1.entry_id)
         result = await hass.config_entries.options.async_configure(
-            result["flow_id"], {CONF_SCAN_INTERVAL: 300}
+            result["flow_id"], {CONF_SCAN_INTERVAL: 300, CONF_LOG_RAW_API_JSON: False}
         )
     await hass.async_block_till_done()
 
     schedule_reload.assert_not_called()
     assert result["type"] == FlowResultType.CREATE_ENTRY
-    assert entry_1.options == {CONF_SCAN_INTERVAL: 300}
-    assert entry_2.options == {"unrelated": True, CONF_SCAN_INTERVAL: 300}
+    assert entry_1.options == {CONF_SCAN_INTERVAL: 300, CONF_LOG_RAW_API_JSON: False}
+    assert entry_2.options == {
+        "unrelated": True,
+        CONF_SCAN_INTERVAL: 300,
+        CONF_LOG_RAW_API_JSON: False,
+    }
     assert other_account.options == {}
 
     # Applied in place: no reload, no extra refresh.
@@ -185,6 +212,7 @@ async def test_options_flow_updates_all_stations_of_the_account(
         assert entry.state is ConfigEntryState.LOADED
         assert entry.runtime_data.coordinator is coordinator
         assert coordinator.update_interval == timedelta(seconds=300)
+        assert entry.runtime_data.api.log_raw_json is False
     assert other_account.runtime_data.coordinator.update_interval == timedelta(
         seconds=DEFAULT_SCAN_INTERVAL
     )
@@ -214,6 +242,49 @@ async def test_options_flow_rejects_out_of_range_interval(
             result["flow_id"], {CONF_SCAN_INTERVAL: value}
         )
     assert entry.options == {}
+
+
+async def test_options_flow_enables_raw_json_logging_on_shared_client(
+    hass: HomeAssistant, mock_api: MagicMock
+) -> None:
+    """Saving the option with the checkbox on flags the account's shared client."""
+    entry_1 = _entry(MOCK_STATION_ID_1)
+    entry_2 = _entry(MOCK_STATION_ID_2)
+    for entry in (entry_1, entry_2):
+        entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(entry_1.entry_id)
+    assert await hass.config_entries.async_setup(entry_2.entry_id)
+    await hass.async_block_till_done()
+    # Both stations of the account share one client.
+    assert entry_1.runtime_data.api is entry_2.runtime_data.api
+    assert entry_1.runtime_data.api.log_raw_json is False
+
+    with patch.object(hass.config_entries, "async_schedule_reload"):
+        result = await hass.config_entries.options.async_init(entry_1.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {CONF_SCAN_INTERVAL: 300, CONF_LOG_RAW_API_JSON: True}
+        )
+    await hass.async_block_till_done()
+
+    assert result["type"] == FlowResultType.CREATE_ENTRY
+    assert entry_1.options[CONF_LOG_RAW_API_JSON] is True
+    assert entry_2.options[CONF_LOG_RAW_API_JSON] is True
+    # Applied in place, without a reload.
+    assert entry_1.runtime_data.api.log_raw_json is True
+
+
+async def test_setup_applies_stored_raw_json_logging_option(
+    hass: HomeAssistant, mock_api: MagicMock
+) -> None:
+    """An entry stored with the option on creates a raw-logging client."""
+    entry = _entry(MOCK_STATION_ID_1, options={CONF_LOG_RAW_API_JSON: True})
+    entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.runtime_data.api.log_raw_json is True
 
 
 async def test_user_step_rejects_interval_below_minimum(hass: HomeAssistant) -> None:

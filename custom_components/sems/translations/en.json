@@ -138,9 +138,10 @@
         "step": {
             "init": {
                 "title": "Update interval",
-                "description": "The {station_count} station(s) of this account share one SEMS session and all use this interval. Each update makes several requests per station, so choose a longer interval for accounts with many stations. Minimum: {min_interval} seconds.",
+                "description": "The {station_count} station(s) of this account share one SEMS session and all use this interval. Each update makes several requests per station, so choose a longer interval for accounts with many stations. Minimum: {min_interval} seconds. With raw response logging on, API responses are logged unredacted at debug level; login responses are never logged raw.",
                 "data": {
-                    "scan_interval": "Update Interval (seconds)"
+                    "scan_interval": "Update Interval (seconds)",
+                    "log_raw_api_json": "Log raw API response JSON (debug)"
                 }
             }
         }

@@ -24,6 +24,10 @@ DEFAULT_SCAN_INTERVAL = 60  # seconds
 MIN_SCAN_INTERVAL = 60
 MAX_SCAN_INTERVAL = 3600
 
+# Opt-in debug switch: log the raw JSON of API responses at debug level.
+CONF_LOG_RAW_API_JSON = "log_raw_api_json"
+DEFAULT_LOG_RAW_API_JSON = False
+
 
 def scan_interval_seconds(data: Mapping[str, Any], options: Mapping[str, Any]) -> int:
     """Return the configured update interval, limited to the supported range.
@@ -37,6 +41,18 @@ def scan_interval_seconds(data: Mapping[str, Any], options: Mapping[str, Any]) -
     except TypeError, ValueError:
         return DEFAULT_SCAN_INTERVAL
     return min(max(seconds, MIN_SCAN_INTERVAL), MAX_SCAN_INTERVAL)
+
+
+def log_raw_api_json(data: Mapping[str, Any], options: Mapping[str, Any]) -> bool:
+    """Return whether raw API response JSON should be logged at debug level.
+
+    Like `scan_interval_seconds`, the options flow stores the value in
+    `options`; older entries fall back to the default.
+    """
+    raw = options.get(CONF_LOG_RAW_API_JSON, data.get(CONF_LOG_RAW_API_JSON))
+    if raw is None:
+        return DEFAULT_LOG_RAW_API_JSON
+    return bool(raw)
 
 
 def account_key(username: str) -> str:

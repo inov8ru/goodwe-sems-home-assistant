@@ -313,6 +313,66 @@ class TestSemsApi:
         assert self.api._username == self.username
         assert self.api._password == self.password
         assert self.api._token is None
+        assert self.api.log_raw_json is False
+
+    @patch("custom_components.sems.sems_api.requests.Session.request")
+    def test_raw_json_logging_off_by_default(self, mock_request, caplog):
+        """No raw JSON line is logged unless the option is on."""
+        mock_response = Mock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {"code": 0, "data": {"test": "value"}}
+        mock_response.raise_for_status.return_value = None
+        mock_request.return_value = mock_response
+
+        with caplog.at_level(logging.DEBUG):
+            self.api._make_http_request(
+                "http://test.com",
+                {"Content-Type": "application/json"},
+                operation_name="device telemetry",
+            )
+
+        assert "raw JSON" not in caplog.text
+
+    @patch("custom_components.sems.sems_api.requests.Session.request")
+    def test_raw_json_logging_when_enabled(self, mock_request, caplog):
+        """The option logs the exact response JSON, unredacted."""
+        payload = {"code": 0, "data": {"sn": MOCK_INVERTER_SN, "value": "12.5"}}
+        mock_response = Mock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = payload
+        mock_response.raise_for_status.return_value = None
+        mock_request.return_value = mock_response
+        self.api.update_log_raw_json(True)
+
+        with caplog.at_level(logging.DEBUG):
+            self.api._make_http_request(
+                "http://test.com",
+                {"Content-Type": "application/json"},
+                operation_name="device telemetry",
+            )
+
+        assert json.dumps(payload, ensure_ascii=False, default=str) in caplog.text
+
+    @patch("custom_components.sems.sems_api.requests.Session.request")
+    def test_raw_json_logging_skips_login_operations(self, mock_request, caplog):
+        """Login responses carry credentials and are never logged raw."""
+        payload = {"code": 0, "token": "secret-token"}
+        mock_response = Mock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = payload
+        mock_response.raise_for_status.return_value = None
+        mock_request.return_value = mock_response
+        self.api.update_log_raw_json(True)
+
+        with caplog.at_level(logging.DEBUG):
+            self.api._make_http_request(
+                "http://test.com",
+                {"Content-Type": "application/json"},
+                operation_name="login API call",
+            )
+
+        assert "raw JSON" not in caplog.text
+        assert "secret-token" not in caplog.text
 
     def test_async_transport_falls_back_when_injected_session_is_unavailable(self):
         """Test the compatibility constructor rejects no usable HA loop safely."""

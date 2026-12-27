@@ -18,12 +18,14 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .const import (
+    CONF_LOG_RAW_API_JSON,
     CONF_STATION_ID,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     MAX_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
     account_key,
+    log_raw_api_json,
     redact_for_log,
     redact_value,
     scan_interval_seconds,
@@ -629,7 +631,7 @@ class InvalidAuth(HomeAssistantError):
 
 
 class SemsOptionsFlow(config_entries.OptionsFlow):
-    """Change the update interval of a SEMS account.
+    """Change the update interval and raw-JSON logging of a SEMS account.
 
     All stations of an account share one client and SEMS+ session, so the
     request budget belongs to the account. The interval is therefore stored on
@@ -639,22 +641,32 @@ class SemsOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
-        """Manage the update interval."""
+        """Manage the update interval and raw JSON logging."""
         entry = self.config_entry
         stations = _account_entries(self.hass, entry.data.get(CONF_USERNAME, ""))
 
         if user_input is not None:
             scan_interval = user_input[CONF_SCAN_INTERVAL]
             update_interval = timedelta(seconds=scan_interval)
+            log_raw = user_input[CONF_LOG_RAW_API_JSON]
             for station in stations:
                 self.hass.config_entries.async_update_entry(
                     station,
-                    options={**station.options, CONF_SCAN_INTERVAL: scan_interval},
+                    options={
+                        **station.options,
+                        CONF_SCAN_INTERVAL: scan_interval,
+                        CONF_LOG_RAW_API_JSON: log_raw,
+                    },
                 )
                 if station.state is ConfigEntryState.LOADED:
                     station.runtime_data.coordinator.update_interval = update_interval
+                    station.runtime_data.api.update_log_raw_json(log_raw)
             return self.async_create_entry(
-                data={**entry.options, CONF_SCAN_INTERVAL: scan_interval}
+                data={
+                    **entry.options,
+                    CONF_SCAN_INTERVAL: scan_interval,
+                    CONF_LOG_RAW_API_JSON: log_raw,
+                }
             )
 
         return self.async_show_form(
@@ -665,6 +677,10 @@ class SemsOptionsFlow(config_entries.OptionsFlow):
                         CONF_SCAN_INTERVAL,
                         default=scan_interval_seconds(entry.data, entry.options),
                     ): SCAN_INTERVAL_VALIDATOR,
+                    probatio.Required(
+                        CONF_LOG_RAW_API_JSON,
+                        default=log_raw_api_json(entry.data, entry.options),
+                    ): probatio.Boolean,
                 }
             ),
             description_placeholders={

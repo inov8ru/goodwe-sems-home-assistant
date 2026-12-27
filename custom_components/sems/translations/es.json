@@ -44,9 +44,10 @@
         "step": {
             "init": {
                 "title": "Intervalo de actualización",
-                "description": "Las {station_count} planta(s) de esta cuenta comparten una sesión de SEMS y todas usan este intervalo. Cada actualización realiza varias solicitudes por planta, así que elija un intervalo más largo para cuentas con muchas plantas. Mínimo: {min_interval} segundos.",
+                "description": "Las {station_count} planta(s) de esta cuenta comparten una sesión de SEMS y todas usan este intervalo. Cada actualización realiza varias solicitudes por planta, así que elija un intervalo más largo para cuentas con muchas plantas. Mínimo: {min_interval} segundos. Con el registro sin procesar activado, las respuestas de la API se registran sin censura en nivel de depuración; las respuestas de inicio de sesión nunca se registran sin censura.",
                 "data": {
-                    "scan_interval": "Intervalo de actualización (segundos)"
+                    "scan_interval": "Intervalo de actualización (segundos)",
+                    "log_raw_api_json": "Registrar el JSON sin procesar de las respuestas de la API (depuración)"
                 }
             }
         }

@@ -558,11 +558,14 @@ class SemsApi:
         username: str,
         password: str,
         use_async_transport: bool = False,
+        log_raw_json: bool = False,
     ) -> None:
         """Init dummy hub."""
         self._hass = hass
         self._username = username
         self._password = password
+        # Opt-in debug switch from the options flow (issue #174).
+        self.log_raw_json = log_raw_json
         self._token: dict[str, Any] | None = None
         self._new_token: dict[str, Any] | None = None
         self._web_token: dict[str, Any] | None = None  # Used for SEMS+ web APIs
@@ -604,6 +607,10 @@ class SemsApi:
     def close(self) -> None:
         """Close the HTTP session."""
         self._session.close()
+
+    def update_log_raw_json(self, value: bool) -> None:
+        """Turn raw response JSON debug logging on or off without a reload."""
+        self.log_raw_json = bool(value)
 
     def update_credentials(
         self,
@@ -767,6 +774,20 @@ class SemsApi:
             response.raise_for_status()
             json_response: dict[str, Any] = response.json()
             response_code = json_response.get("code")
+
+            # Opt-in raw logging (issue #174): the user asked to see exactly
+            # what the API returned. Never applied to login/token operations
+            # because their responses carry credentials.
+            if (
+                self.log_raw_json
+                and not self._is_sensitive_operation(operation_name)
+                and _LOGGER.isEnabledFor(logging.DEBUG)
+            ):
+                _LOGGER.debug(
+                    "%s raw JSON: %s",
+                    operation_name,
+                    json.dumps(json_response, ensure_ascii=False, default=str),
+                )
 
             _LOGGER.debug(
                 "%s Response: %s",

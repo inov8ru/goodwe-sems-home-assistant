@@ -10,7 +10,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN, account_key
+from .const import DOMAIN, account_key, log_raw_api_json
 from .sems_api import SemsApi
 
 if TYPE_CHECKING:
@@ -72,6 +72,7 @@ def _acquire_shared_api(hass: HomeAssistant, entry: ConfigEntry) -> _SharedApi:
                 entry.data[CONF_USERNAME],
                 entry.data[CONF_PASSWORD],
                 use_async_transport=True,
+                log_raw_json=log_raw_api_json(entry.data, entry.options),
             ),
             entry_ids=set(),
         )
