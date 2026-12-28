@@ -164,6 +164,9 @@ class SemsSensorDescription(SensorEntityDescription):
     unique_id: str
     value_path: SemsValuePath
     empty_value: Any = None
+    # False = empty_value is a valid live reading (e.g. 0 W) and must not
+    # be turned into unknown; True = map empty_value to unknown (default).
+    empty_to_unknown: bool = True
     data_type_converter: Callable[[Any], Any] = Decimal
     custom_value_handler: (
         Callable[[Any, SemsData | StationSnapshot | Mapping[str, Any]], Any] | None
@@ -181,6 +184,7 @@ def sems_sensor_description(
     native_unit_of_measurement: str | None = None,
     state_class: SensorStateClass | None = None,
     empty_value: Any = None,
+    empty_to_unknown: bool = True,
     data_type_converter: Callable[[Any], Any] = Decimal,
     custom_value_handler: (
         Callable[[Any, SemsData | StationSnapshot | Mapping[str, Any]], Any] | None
@@ -202,6 +206,7 @@ def sems_sensor_description(
         unique_id=unique_id,
         value_path=value_path,
         empty_value=empty_value,
+        empty_to_unknown=empty_to_unknown,
         data_type_converter=data_type_converter,
         custom_value_handler=custom_value_handler,
         disable_when_empty=disable_when_empty,
@@ -417,7 +422,9 @@ def sensor_options_for_data(  # noqa: C901
                 SensorDeviceClass.VOLTAGE,
                 UnitOfElectricPotential.VOLT,
                 SensorStateClass.MEASUREMENT,
-                0,
+                empty_value=0,
+                # 0 V is a valid reading (night/idle), not a missing string
+                empty_to_unknown=False,
             )
             for idx in range(1, 5)
         ]
@@ -430,7 +437,8 @@ def sensor_options_for_data(  # noqa: C901
                 SensorDeviceClass.CURRENT,
                 UnitOfElectricCurrent.AMPERE,
                 SensorStateClass.MEASUREMENT,
-                0,
+                empty_value=0,
+                empty_to_unknown=False,
             )
             for idx in range(1, 5)
         ]
@@ -443,7 +451,8 @@ def sensor_options_for_data(  # noqa: C901
                 SensorDeviceClass.POWER,
                 UnitOfPower.WATT,
                 SensorStateClass.MEASUREMENT,
-                0,
+                empty_value=0,
+                empty_to_unknown=False,
             )
             for idx in range(1, 5)
         ]
@@ -1103,6 +1112,7 @@ class SemsSensor(CoordinatorEntity[SemsCoordinator], SensorEntity):
             self._attr_name = description.name
 
         self._custom_value_handler = description.custom_value_handler
+        self._empty_to_unknown = description.empty_to_unknown
         self._attr_entity_registry_enabled_default = (
             description.entity_registry_enabled_default
         )
@@ -1158,7 +1168,11 @@ class SemsSensor(CoordinatorEntity[SemsCoordinator], SensorEntity):
 
         if value is None:
             return None
-        if self._empty_value is not None and value == self._empty_value:
+        if (
+            self._empty_to_unknown
+            and self._empty_value is not None
+            and value == self._empty_value
+        ):
             return None
 
         if self._custom_value_handler is not None:

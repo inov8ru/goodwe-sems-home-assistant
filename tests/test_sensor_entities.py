@@ -453,6 +453,59 @@ async def test_sensor_state_from_coordinator(
     assert power_sensor.native_value == 589
 
 
+@pytest.mark.parametrize("field", ["ipv2", "ppv2", "vpv2"])
+async def test_pv_string_zero_reading_is_reported_not_unknown(
+    hass: HomeAssistant,
+    enable_custom_integrations: None,
+    field: str,
+) -> None:
+    """A live 0 reading on a PV string sensor stays 0 instead of unknown (issue #398)."""
+    del enable_custom_integrations
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Test",
+        data={
+            CONF_USERNAME: "user",
+            CONF_PASSWORD: "pass",
+            CONF_STATION_ID: MOCK_POWER_STATION_ID,
+        },
+    )
+    entry.add_to_hass(hass)
+
+    # Registry entry is pre-created enabled, otherwise a sensor whose initial
+    # value is 0 gets disabled by default (disable_when_empty).
+    ent_reg = er.async_get(hass)
+    registry_entry = ent_reg.async_get_or_create(
+        Platform.SENSOR,
+        DOMAIN,
+        f"GW0000SN000TEST1-{field}",
+        config_entry=entry,
+        disabled_by=None,
+    )
+
+    with _mock_no_battery_api(MOCK_GET_DATA_RESULT_MINIMAL):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    coordinator = entry.runtime_data.coordinator
+    coordinator.async_set_updated_data(
+        SemsData(inverters={"GW0000SN000TEST1": {field: 0.0}})
+    )
+    await hass.async_block_till_done()
+
+    state = hass.states.get(registry_entry.entity_id)
+    assert state is not None
+    assert state.state != "unknown"
+    assert float(state.state) == pytest.approx(0.0)
+
+    # A key missing from the payload still means unknown
+    coordinator.async_set_updated_data(SemsData(inverters={"GW0000SN000TEST1": {}}))
+    await hass.async_block_till_done()
+    state = hass.states.get(registry_entry.entity_id)
+    assert state is not None
+    assert state.state == "unknown"
+
+
 async def test_total_energy_sensor_stays_enabled_when_initial_value_is_missing(
     hass: HomeAssistant,
     enable_custom_integrations: None,
