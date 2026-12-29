@@ -11,6 +11,7 @@ from typing import Any
 from unittest.mock import Mock, patch
 
 import pytest
+from homeassistant.components.sensor import SensorStateClass
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import (
     CONF_PASSWORD,
@@ -32,7 +33,7 @@ from custom_components.sems.const import (
     homekit_station_serial,
 )
 from custom_components.sems.coordinator import SemsDataUpdateCoordinator
-from custom_components.sems.models import SemsData
+from custom_components.sems.models import HomeKitRecord, SemsData
 from custom_components.sems.normalization import normalize_energy_statistics_charts
 from custom_components.sems.sems_api import SemsApi
 from custom_components.sems.sensor import (
@@ -2452,3 +2453,59 @@ def test_legacy_inverter_fields_keep_their_sensors() -> None:
         "INV1-iac2",
         "INV1-fac3",
     } <= unique_ids
+
+
+async def test_charts_and_totals_energy_state_class_is_total(
+    hass: HomeAssistant,
+) -> None:
+    """Charts/Totals energy counters use state_class total (SEMS revises them down).
+
+    SEMS occasionally corrects daily and lifetime energy totals slightly
+    downwards. Exposing them as total_increasing makes the Home Assistant
+    Recorder log "not strictly increasing" warnings, so they use the
+    API-derived recalculable TOTAL class instead.
+    """
+    del hass
+    data = SemsData(
+        inverters={},
+        homekit=HomeKitRecord(
+            serial_number="SN1",
+            payload={
+                GOODWE_SPELLING.hasEnergyStatisticsCharts: True,
+                "Charts_buy": 1.0,
+                "Charts_sell": 2.0,
+                "Charts_consumptionOfLoad": 3.0,
+                "Charts_selfUseOfPv": 4.0,
+                "Charts_charge": 5.0,
+                "Charts_disCharge": 6.0,
+                "Totals_buy": 7.0,
+                "Totals_sell": 8.0,
+                "Totals_consumptionOfLoad": 9.0,
+                "Totals_selfUseOfPv": 10.0,
+                "Totals_charge": 11.0,
+                "Totals_disCharge": 12.0,
+            },
+        ),
+    )
+    by_unique_id = {
+        description.unique_id: description
+        for description in sensor_options_for_data(data, MOCK_POWER_STATION_ID)
+    }
+    energy_charts_totals = {
+        "SN1-import-energy",
+        "SN1-export-energy",
+        "SN1-daily-load-consumption",
+        "SN1-daily-self-use",
+        "SN1-daily-battery-charge",
+        "SN1-daily-battery-discharge",
+        "SN1-import-energy-total",
+        "SN1-export-energy-total",
+        "SN1-total-load-consumption",
+        "SN1-total-self-use",
+        "SN1-total-battery-charge",
+        "SN1-total-battery-discharge",
+    }
+    for unique_id in energy_charts_totals:
+        description = by_unique_id.get(unique_id)
+        assert description is not None, unique_id
+        assert description.state_class is SensorStateClass.TOTAL, unique_id

@@ -850,7 +850,7 @@ def sensor_options_for_data(  # noqa: C901
                         "SEMS Import",
                         SensorDeviceClass.ENERGY,
                         UnitOfEnergy.KILO_WATT_HOUR,
-                        SensorStateClass.TOTAL_INCREASING,
+                        SensorStateClass.TOTAL,
                     ),
                     sems_homekit_sensor_description(
                         device_info,
@@ -859,7 +859,7 @@ def sensor_options_for_data(  # noqa: C901
                         "SEMS Export",
                         SensorDeviceClass.ENERGY,
                         UnitOfEnergy.KILO_WATT_HOUR,
-                        SensorStateClass.TOTAL_INCREASING,
+                        SensorStateClass.TOTAL,
                     ),
                     sems_homekit_sensor_description(
                         device_info,
@@ -868,7 +868,7 @@ def sensor_options_for_data(  # noqa: C901
                         "SEMS Daily Load Consumption",
                         SensorDeviceClass.ENERGY,
                         UnitOfEnergy.KILO_WATT_HOUR,
-                        SensorStateClass.TOTAL_INCREASING,
+                        SensorStateClass.TOTAL,
                     ),
                     sems_homekit_sensor_description(
                         device_info,
@@ -877,7 +877,7 @@ def sensor_options_for_data(  # noqa: C901
                         "SEMS Daily Self Use",
                         SensorDeviceClass.ENERGY,
                         UnitOfEnergy.KILO_WATT_HOUR,
-                        SensorStateClass.TOTAL_INCREASING,
+                        SensorStateClass.TOTAL,
                     ),
                     sems_homekit_sensor_description(
                         device_info,
@@ -886,7 +886,7 @@ def sensor_options_for_data(  # noqa: C901
                         "SEMS Daily Battery Charge",
                         SensorDeviceClass.ENERGY,
                         UnitOfEnergy.KILO_WATT_HOUR,
-                        SensorStateClass.TOTAL_INCREASING,
+                        SensorStateClass.TOTAL,
                     ),
                     sems_homekit_sensor_description(
                         device_info,
@@ -895,7 +895,7 @@ def sensor_options_for_data(  # noqa: C901
                         "SEMS Daily Battery Discharge",
                         SensorDeviceClass.ENERGY,
                         UnitOfEnergy.KILO_WATT_HOUR,
-                        SensorStateClass.TOTAL_INCREASING,
+                        SensorStateClass.TOTAL,
                     ),
                     sems_homekit_sensor_description(
                         device_info,
@@ -929,7 +929,7 @@ def sensor_options_for_data(  # noqa: C901
                         "SEMS Total Import",
                         SensorDeviceClass.ENERGY,
                         UnitOfEnergy.KILO_WATT_HOUR,
-                        SensorStateClass.TOTAL_INCREASING,
+                        SensorStateClass.TOTAL,
                     ),
                     sems_homekit_sensor_description(
                         device_info,
@@ -938,7 +938,7 @@ def sensor_options_for_data(  # noqa: C901
                         "SEMS Total Export",
                         SensorDeviceClass.ENERGY,
                         UnitOfEnergy.KILO_WATT_HOUR,
-                        SensorStateClass.TOTAL_INCREASING,
+                        SensorStateClass.TOTAL,
                     ),
                     sems_homekit_sensor_description(
                         device_info,
@@ -947,7 +947,7 @@ def sensor_options_for_data(  # noqa: C901
                         "SEMS Total Load Consumption",
                         SensorDeviceClass.ENERGY,
                         UnitOfEnergy.KILO_WATT_HOUR,
-                        SensorStateClass.TOTAL_INCREASING,
+                        SensorStateClass.TOTAL,
                     ),
                     sems_homekit_sensor_description(
                         device_info,
@@ -956,7 +956,7 @@ def sensor_options_for_data(  # noqa: C901
                         "SEMS Total Self Use",
                         SensorDeviceClass.ENERGY,
                         UnitOfEnergy.KILO_WATT_HOUR,
-                        SensorStateClass.TOTAL_INCREASING,
+                        SensorStateClass.TOTAL,
                     ),
                     sems_homekit_sensor_description(
                         device_info,
@@ -965,7 +965,7 @@ def sensor_options_for_data(  # noqa: C901
                         "SEMS Total Battery Charge",
                         SensorDeviceClass.ENERGY,
                         UnitOfEnergy.KILO_WATT_HOUR,
-                        SensorStateClass.TOTAL_INCREASING,
+                        SensorStateClass.TOTAL,
                     ),
                     sems_homekit_sensor_description(
                         device_info,
@@ -974,7 +974,7 @@ def sensor_options_for_data(  # noqa: C901
                         "SEMS Total Battery Discharge",
                         SensorDeviceClass.ENERGY,
                         UnitOfEnergy.KILO_WATT_HOUR,
-                        SensorStateClass.TOTAL_INCREASING,
+                        SensorStateClass.TOTAL,
                     ),
                     sems_homekit_sensor_description(
                         device_info,
