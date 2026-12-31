@@ -6,7 +6,7 @@ import asyncio
 import logging
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from functools import partial
 from typing import Any
 
@@ -17,6 +17,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import update_coordinator as update_coordinator
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_STATION_ID,
@@ -90,6 +91,9 @@ class SemsDataUpdateCoordinator(DataUpdateCoordinator[SemsData]):
         self.sems_api = sems_api
         self.station_id = entry.data[CONF_STATION_ID]
         self._poll_lock = poll_lock if poll_lock is not None else asyncio.Lock()
+        # Wall-clock time of the last successful SEMS data refresh. Kept here so
+        # a diagnostic entity can tell "stale data" from "inverter really off".
+        self.last_data_update: datetime | None = None
 
         update_interval = timedelta(
             seconds=scan_interval_seconds(entry.data, entry.options)
@@ -460,6 +464,7 @@ class SemsDataUpdateCoordinator(DataUpdateCoordinator[SemsData]):
                 "Resulting data: %s",
                 redact_for_log(data),
             )
+            self.last_data_update = dt_util.utcnow()
             return data
 
 

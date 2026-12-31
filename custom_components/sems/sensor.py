@@ -18,6 +18,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
+    EntityCategory,
     UnitOfElectricCurrent,
     UnitOfElectricPotential,
     UnitOfEnergy,
@@ -1042,17 +1043,43 @@ async def async_setup_entry(
     )
 
 
+class SemsDataUpdateTimeSensor(CoordinatorEntity[SemsCoordinator], SensorEntity):
+    """Diagnostic sensor exposing when SEMS data was last updated.
+
+    Users can tell "stale data" (this timestamp far in the past) from
+    "inverter really off" (the timestamp keeps advancing) without a second meter.
+    """
+
+    _attr_has_entity_name = True
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, coordinator: SemsCoordinator, station_id: str) -> None:
+        """Initialize the SEMS data update time sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{station_id}-data-update-time"
+        self._attr_name = "SEMS data update time"
+        self._attr_device_info = device_info_for_homekit(station_id)
+
+    @property
+    def native_value(self) -> Any:
+        """Return the time of the last successful SEMS data refresh."""
+        return self.coordinator.last_data_update
+
+
 def _build_sensors(
     coordinator: SemsCoordinator,
-) -> list[SemsSensor]:
+) -> list[SemsSensor | SemsDataUpdateTimeSensor]:
     """Build sensor entities for the coordinator's current data."""
     sensor_options: list[SemsSensorDescription] = sensor_options_for_data(
         coordinator.data, coordinator.station_id
     )
-    sensors: list[SemsSensor] = []
-    for sensor_option in sensor_options:
-        sensor_class = sensor_option.entity_cls or SemsSensor
-        sensors.append(sensor_class(coordinator, sensor_option))
+    sensors: list[SemsSensor | SemsDataUpdateTimeSensor] = [
+        (sensor_option.entity_cls or SemsSensor)(coordinator, sensor_option)
+        for sensor_option in sensor_options
+    ]
+    # One station-level diagnostic timestamp, always shown.
+    sensors.append(SemsDataUpdateTimeSensor(coordinator, coordinator.station_id))
     return sensors
 
 

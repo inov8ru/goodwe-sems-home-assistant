@@ -5,17 +5,19 @@ from __future__ import annotations
 import json
 from contextlib import contextmanager
 from dataclasses import replace
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from unittest.mock import Mock, patch
 
 import pytest
+from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import (
     CONF_PASSWORD,
     CONF_USERNAME,
     STATE_UNAVAILABLE,
+    EntityCategory,
     Platform,
     UnitOfRatio,
 )
@@ -36,9 +38,11 @@ from custom_components.sems.models import SemsData
 from custom_components.sems.normalization import normalize_energy_statistics_charts
 from custom_components.sems.sems_api import SemsApi
 from custom_components.sems.sensor import (
+    SemsDataUpdateTimeSensor,
     SemsInverterSensor,
     SemsLegacyPowerflowSensor,
     SemsSensor,
+    _build_sensors,
     _data_source_for_value_path,
     _percentage_handler,
     convert_status_to_label,
@@ -2452,3 +2456,43 @@ def test_legacy_inverter_fields_keep_their_sensors() -> None:
         "INV1-iac2",
         "INV1-fac3",
     } <= unique_ids
+
+
+def test_data_update_time_sensor_reports_last_update() -> None:
+    """The diagnostic timestamp mirrors the coordinator's last refresh time."""
+    coordinator = Mock(spec=SemsDataUpdateCoordinator)
+    coordinator.station_id = MOCK_POWER_STATION_ID
+    coordinator.last_data_update = datetime(2026, 12, 30, 12, 0, 0, tzinfo=UTC)
+
+    sensor = SemsDataUpdateTimeSensor(coordinator, MOCK_POWER_STATION_ID)
+
+    assert sensor.unique_id == f"{MOCK_POWER_STATION_ID}-data-update-time"
+    assert sensor.native_value == coordinator.last_data_update
+    assert sensor.entity_category == EntityCategory.DIAGNOSTIC
+    assert sensor.device_class == SensorDeviceClass.TIMESTAMP
+
+    # A missing refresh (no successful fetch yet) is reported as None.
+    coordinator.last_data_update = None
+    assert sensor.native_value is None
+
+
+def test_build_sensors_always_adds_data_update_time_sensor() -> None:
+    """The station-level diagnostic timestamp is always included."""
+    coordinator = Mock(spec=SemsDataUpdateCoordinator)
+    coordinator.station_id = MOCK_POWER_STATION_ID
+    coordinator.data = SemsData(
+        inverters={
+            "GW0000SN000TEST1": {
+                "sn": "GW0000SN000TEST1",
+                "pac": 589,
+            }
+        },
+    )
+
+    sensors = _build_sensors(coordinator)
+
+    assert any(
+        isinstance(sensor, SemsDataUpdateTimeSensor)
+        and sensor.unique_id == f"{MOCK_POWER_STATION_ID}-data-update-time"
+        for sensor in sensors
+    )
