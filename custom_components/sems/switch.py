@@ -86,6 +86,10 @@ class SemsInverterSwitch(SemsSwitchBase):
         super().__init__(
             coordinator, serial_number, self.FUNCTION_NAME, "Inverter Control"
         )
+        # An inverter reports "Waiting" both at night and after a remote Stop.
+        # Remember that this switch stopped the inverter, so turn_on sends
+        # Start up (not Restart), which is what actually reverses a Stop.
+        self._remotely_stopped = False
 
     @property
     def is_on(self) -> bool | None:
@@ -117,15 +121,18 @@ class SemsInverterSwitch(SemsSwitchBase):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         name = self._inverter_name()
-        # "Start up" does not bring an inverter out of Standby (reported
-        # status "Waiting"); only the SEMS+ Web "Restart" command does.
+        # "Start up" does not bring an inverter out of a plain Standby
+        # (reported status "Waiting"); only the SEMS+ Web "Restart" command
+        # does. But a status "Waiting" that follows a remote Stop issued by
+        # this switch is reversed by "Start up" (Restart keeps it Standby on
+        # some models, e.g. GW2500-XS). Use Start up in that case.
         inverter = self.coordinator.data.inverter(self.serial_number)
         status = inverter.status if inverter is not None else None
-        command = (
-            _COMMAND_RESTART
-            if status in INVERTER_WAITING_STATUSES
-            else _COMMAND_TURN_ON
-        )
+        if status in INVERTER_WAITING_STATUSES and not self._remotely_stopped:
+            command = _COMMAND_RESTART
+        else:
+            command = _COMMAND_TURN_ON
+        self._remotely_stopped = False
         await self._async_execute(
             self.coordinator.sems_api.change_status,
             self.serial_number,
@@ -135,6 +142,11 @@ class SemsInverterSwitch(SemsSwitchBase):
         )
 
     async def async_turn_off(self, **kwargs: Any) -> None:
+        # A successful remote Stop leaves the inverter reporting "Waiting",
+        # indistinguishable by status alone from a night-time idle. Track that
+        # this switch initiated the Stop so turn_on can reverse it with
+        # "Start up" instead of "Restart".
+        self._remotely_stopped = True
         await self._async_execute(
             self.coordinator.sems_api.change_status,
             self.serial_number,
